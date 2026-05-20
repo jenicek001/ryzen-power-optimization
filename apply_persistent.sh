@@ -92,7 +92,7 @@ fi
 
 # ── 5. systemd service: set EPP to power at every boot ────────────────────────
 echo
-info "5/5  Installing systemd service for persistent EPP setting"
+info "5/6  Installing systemd service for persistent EPP setting"
 
 # Note: power-profiles-daemon is active; we create a service that runs AFTER
 # it starts and overrides EPP to 'power' (most aggressive saving).
@@ -124,6 +124,24 @@ systemctl enable ryzen-epp-power.service
 systemctl start ryzen-epp-power.service
 ok "ryzen-epp-power.service installed and started"
 
+# ── 6. Disable display manager — critical for headless servers ───────────────
+echo
+info "6/6  Disabling display manager (GDM) — headless server optimization"
+
+if systemctl is-enabled gdm &>/dev/null || systemctl is-active gdm &>/dev/null; then
+    systemctl disable gdm 2>/dev/null || true
+    systemctl stop gdm 2>/dev/null   || true
+    systemctl set-default multi-user.target
+    ok "GDM disabled; default target set to multi-user.target"
+    ok "GPU compositor (mutter-x11-frame/Xwayland) will no longer run at boot"
+    warn "If you ever need a GUI, run: sudo systemctl start gdm"
+elif systemctl get-default | grep -q graphical; then
+    systemctl set-default multi-user.target
+    ok "Switched default target to multi-user.target (GDM was already inactive)"
+else
+    skip "GDM already disabled / target already multi-user"
+fi
+
 echo
 echo "══════════════════════════════════════════════════"
 echo "  Persistent changes installed:"
@@ -132,6 +150,7 @@ echo "    /etc/udev/rules.d/40-ryzen-pci-pm.rules"
 echo "    /etc/udev/rules.d/41-amdgpu-power.rules"
 echo "    /etc/systemd/system/ryzen-epp-power.service"
 echo "    /etc/default/grub (ASPM — needs reboot)"
+echo "    GDM disabled + multi-user.target (no display compositor)"
 echo
 echo "  REBOOT REQUIRED for ASPM change to fully apply."
 echo "══════════════════════════════════════════════════"
